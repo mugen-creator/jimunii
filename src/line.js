@@ -166,24 +166,28 @@ async function handleWebhook(req) {
     }
 
     // [cr-partnership] 「修正: 〜」 で cr-partnership GAS に転送
+    // CRP_ALLOWED_USER_IDS(カンマ区切り)に含まれるuserIdだけ受け付ける
     if (!isGroup && event.message.type === 'text' && process.env.CRP_RELAY_URL && process.env.CRP_RELAY_TOKEN) {
-      const m = event.message.text.match(/^修正[:：]?\s*([\s\S]+)$/);
-      if (m) {
-        const instruction = m[1].trim();
-        try {
-          const r = await fetch(`${process.env.CRP_RELAY_URL}?action=line_relay&token=${encodeURIComponent(process.env.CRP_RELAY_TOKEN)}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ instruction, userId, timestamp: event.timestamp }),
-          });
-          const ok = r.ok;
-          await replyMessage(replyToken, ok
-            ? '修正指示を受け付けました。1分ほどで新しい判定がLINEで届きます。'
-            : `修正指示の転送に失敗しました(status=${r.status})`);
-        } catch (err) {
-          await replyMessage(replyToken, '修正指示エラー: ' + err.message);
+      const allowed = (process.env.CRP_ALLOWED_USER_IDS || '').split(',').map(s => s.trim()).filter(Boolean);
+      if (allowed.includes(userId)) {
+        const m = event.message.text.match(/^修正[:：]?\s*([\s\S]+)$/);
+        if (m) {
+          const instruction = m[1].trim();
+          try {
+            const r = await fetch(`${process.env.CRP_RELAY_URL}?action=line_relay&token=${encodeURIComponent(process.env.CRP_RELAY_TOKEN)}`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ instruction, userId, timestamp: event.timestamp }),
+            });
+            const ok = r.ok;
+            await replyMessage(replyToken, ok
+              ? '修正指示を受け付けました。1分ほどで新しい判定がLINEで届きます。'
+              : `修正指示の転送に失敗しました(status=${r.status})`);
+          } catch (err) {
+            await replyMessage(replyToken, '修正指示エラー: ' + err.message);
+          }
+          continue;
         }
-        continue;
       }
     }
 
